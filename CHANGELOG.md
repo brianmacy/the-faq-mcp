@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Post-compaction consult reminder** (`faq-reminder.sh postcompact`, wired as a `SessionStart` hook with matcher `compact`). `PreCompact` asks to write what is about to be summarised away; right after compaction the summary has kept the task but dropped the detail the FAQ holds, and the next thing is more work — so this one asks to consult (`search_faqs()` / `get_faq()`) before acting, and the FAQ wins over the summary. It restarts the periodic clock so the next prompt does not repeat it. `SessionStart`, not `PostCompact`: `PostCompact` cannot add context.
+
 ### Changed
 
 - **`.claude/requirements.txt` pins `mcp==1.30.0`.** It said only `mcp`, so every install resolved to whatever was current that day — 2.3.0 by now — while `ci.yml` has always installed `mcp<2`, because mcp 2.0 renamed `FastMCP` to `MCPServer` and removed `mcp.server.fastmcp`, so the server does not import under 2.x. The unpinned file also left the Dependabot `pip` entry with no version to bump and `pip-audit` with nothing stable to audit. Verified under the pin: the server imports and loads its FAQs, and `pip-audit --strict` is clean. Moving to 2.x is a code change, not a version bump.
