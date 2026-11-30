@@ -5,11 +5,11 @@ written down. `CLAUDE.md` can say "keep the FAQ updated", but that line is read
 once, at the start, and then competes with everything after it. These hooks fire
 at the moments the knowledge is actually about to be lost, or has just been lost.
 
-| Hook               | When it fires                                                                      | What it asks for                                                                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PreCompact`       | immediately before the conversation is compacted, `trigger` `"auto"` or `"manual"` | **write.** Everything learned and not written down is about to be summarised away — the highest-value reminder in a session, and nothing in the prompt fires here |
-| `UserPromptSubmit` | on a prompt, at most once per interval (default 60 min)                            | **consult, then write.** More work is about to happen, and work started from a guess is what the FAQ exists to prevent                                            |
-| `SessionStart` `compact` | immediately after compaction, auto or manual                                  | **consult.** The summary kept the task but dropped the detail the FAQ holds; the write half was already asked for at `PreCompact`. Restarts the periodic clock |
+| Hook                     | When it fires                                                                      | What it asks for                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PreCompact`             | immediately before the conversation is compacted, `trigger` `"auto"` or `"manual"` | **write.** Everything learned and not written down is about to be summarised away — the highest-value reminder in a session, and nothing in the prompt fires here |
+| `UserPromptSubmit`       | on a prompt, at most once per interval (default 60 min)                            | **consult, then write.** More work is about to happen, and work started from a guess is what the FAQ exists to prevent                                            |
+| `SessionStart` `compact` | immediately after compaction, auto or manual                                       | **consult.** The summary kept the task but dropped the detail the FAQ holds; the write half was already asked for at `PreCompact`. Restarts the periodic clock    |
 
 The FAQ is a two-way discipline, and the two hooks ask for different halves of
 it. Mid-session the **read** half comes first — `search_faqs()` / `get_faq()`
