@@ -14,11 +14,16 @@
 #      only the PreCompact hook does.
 #   2. During a long session. An hour of work accumulates far more than anyone
 #      remembers to flush at the end.
+#   3. Just after compaction. The summary kept the task but dropped the detail
+#      the FAQ holds, so the next action is likely to start from a guess. The
+#      write half was asked for at PreCompact; this one asks to consult.
 #
 # USAGE
 #   faq-reminder.sh precompact   # PreCompact hook: plain stdout IS the answer
 #   faq-reminder.sh periodic     # UserPromptSubmit hook: JSON additionalContext,
 #                                # and only once per interval
+#   faq-reminder.sh postcompact  # SessionStart hook, matcher "compact": JSON
+#                                # additionalContext; restarts the periodic clock
 #
 # Wire it up in a project's .claude/settings.json -- see hooks/README.md.
 #
@@ -88,6 +93,37 @@ EOF
   nothing_to_do_is_fine "Nothing to add"
 }
 
+# Post-compaction: the write half was asked for at PreCompact, moments ago. What
+# the summary lost is the detail the FAQ holds, and the next thing that happens
+# is more work -- so this one asks to consult, and nothing else.
+postcompact_message() {
+  cat <<EOF
+The conversation was just compacted. The summary kept the task, not the
+details: exact commands, procedures, conventions, and approaches already tried
+and rejected are what it drops -- and what the FAQ MCP holds.
+
+Before the next action, consult the FAQ for what you are about to do:
+
+  - search_faqs("<what you are about to do>") -- BM25 across every entry.
+  - get_faq("<title>") when you already know which entry you want.
+
+Query first, act second. If the FAQ contradicts the summary or an assumption,
+the FAQ wins.
+EOF
+  nothing_to_do_is_fine "Nothing relevant to look up"
+}
+
+# Wrap the message on stdin as hookSpecificOutput.additionalContext for $1.
+emit_context() {
+  python3 -I -c '
+import json, sys
+print(json.dumps({"hookSpecificOutput": {
+    "hookEventName": sys.argv[1],
+    "additionalContext": sys.stdin.read(),
+}}))
+' "$1"
+}
+
 # Periodic: mid-session, so BOTH halves apply -- and the read half comes first,
 # because the next thing that happens is more work, and work started from a
 # guess is what the FAQ exists to prevent.
@@ -137,17 +173,19 @@ case "${1:-}" in
       exit 0
     fi
     mkdir -p "$state_dir" && printf '%s' "$now" > "$stamp"
-    python3 -I -c '
-import json, sys
-print(json.dumps({"hookSpecificOutput": {
-    "hookEventName": "UserPromptSubmit",
-    "additionalContext": sys.stdin.read(),
-}}))
-' <<< "$(periodic_message "$INTERVAL_MINUTES")"
+    emit_context UserPromptSubmit <<< "$(periodic_message "$INTERVAL_MINUTES")"
+    ;;
+
+  postcompact)
+    # SessionStart, matcher "compact". Always fires. It also restarts the
+    # periodic clock: the model has just been told to consult, so an hourly
+    # reminder on the very next prompt would be noise.
+    mkdir -p "$state_dir" && date +%s > "$stamp"
+    emit_context SessionStart <<< "$(postcompact_message)"
     ;;
 
   *)
-    echo "usage: $0 {precompact|periodic}" >&2
+    echo "usage: $0 {precompact|periodic|postcompact}" >&2
     exit 2
     ;;
 esac
